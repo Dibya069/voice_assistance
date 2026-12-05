@@ -1,0 +1,215 @@
+{
+	"version": "2.0.0",
+	"tasks": [
+		{
+			"label": "Create environment and run NeMo realtime ASR",
+			"type": "shell",
+			"command": "/bin/zsh",
+			"args": [
+				"-lc",
+				"python3 -m venv .venv && .venv/bin/python -m pip install -r requirements.txt && .venv/bin/python nemo_realtime_asr.py"
+			],
+			"isBackground": true,
+			"problemMatcher": []
+		},
+		{
+			"label": "Diagnose NeMo imports",
+			"type": "shell",
+			"command": "/Users/dibyajyotimohanty/My project/voice_assitance/.venv/bin/python",
+			"args": [
+				"-c",
+				"import sounddevice; from nemo.collections.asr.models import ASRModel; print('NeMo and microphone imports OK')"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Check NeMo imports",
+			"type": "shell",
+			"command": "/Users/dibyajyotimohanty/My project/voice_assitance/.venv/bin/python",
+			"args": [
+				"-c",
+				"import sounddevice; from nemo.collections.asr.models import ASRModel; print(123)"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Check Python 3.11",
+			"type": "shell",
+			"command": "/bin/zsh",
+			"args": [
+				"-lc",
+				"command -v python3.11 && python3.11 --version"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Install and run NeMo with Python 3.11",
+			"type": "shell",
+			"command": "/bin/zsh",
+			"args": [
+				"-lc",
+				"python3.11 -m venv .venv311 && .venv311/bin/python -m pip install -r requirements.txt && .venv311/bin/python nemo_realtime_asr.py"
+			],
+			"isBackground": true,
+			"problemMatcher": []
+		},
+		{
+			"label": "Validate transcript output CLI",
+			"type": "shell",
+			"command": "/bin/zsh",
+			"args": [
+				"-lc",
+				"./.venv311/bin/python -m py_compile nemo_realtime_asr.py && ./.venv311/bin/python nemo_realtime_asr.py --help"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Test cumulative transcript updates",
+			"type": "shell",
+			"command": "/bin/zsh",
+			"args": [
+				"-lc",
+				"./.venv311/bin/python -m unittest test_nemo_realtime_asr.py && ./.venv311/bin/python -m py_compile nemo_realtime_asr.py"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Run NeMo with cumulative transcript",
+			"type": "shell",
+			"command": "./.venv311/bin/python",
+			"args": [
+				"nemo_realtime_asr.py"
+			],
+			"isBackground": true,
+			"problemMatcher": []
+		},
+		{
+			"label": "Locate live transcript file",
+			"type": "shell",
+			"command": "/bin/zsh",
+			"args": [
+				"-lc",
+				"pwd && stat -f '%N %z bytes' transcript.txt"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Check transcript file size",
+			"type": "shell",
+			"command": "/bin/zsh",
+			"args": [
+				"-lc",
+				"pwd && ls -l transcript.txt"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Find running ASR process",
+			"type": "shell",
+			"command": "/bin/zsh",
+			"args": [
+				"-lc",
+				"ps -ax -o pid=,command= | grep '[n]emo_realtime_asr.py'"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Find ASR pid",
+			"type": "shell",
+			"command": "/usr/bin/pgrep",
+			"args": [
+				"-fl",
+				"nemo_realtime_asr.py"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Inspect ASR process start times",
+			"type": "shell",
+			"command": "/bin/ps",
+			"args": [
+				"-p",
+				"44687,44885",
+				"-o",
+				"pid,lstart,command"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Stop previous ASR runs",
+			"type": "shell",
+			"command": "/bin/kill",
+			"args": [
+				"-INT",
+				"44687",
+				"44885"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Run NeMo transcript writer",
+			"type": "shell",
+			"command": "./.venv311/bin/python",
+			"args": [
+				"nemo_realtime_asr.py"
+			],
+			"isBackground": true,
+			"problemMatcher": []
+		},
+		{
+			"label": "Test transcript append behavior",
+			"type": "shell",
+			"command": "/bin/zsh",
+			"args": [
+				"-lc",
+				"./.venv311/bin/python -m unittest test_nemo_realtime_asr.py && ./.venv311/bin/python -m py_compile nemo_realtime_asr.py"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Find live NeMo processes",
+			"type": "shell",
+			"command": "/usr/bin/pgrep",
+			"args": [
+				"-fl",
+				"nemo_realtime_asr.py"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Stop windowed ASR process",
+			"type": "shell",
+			"command": "/bin/kill",
+			"args": [
+				"-INT",
+				"47223"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Validate incremental NeMo ASR",
+			"type": "shell",
+			"command": "/bin/zsh",
+			"args": [
+				"-lc",
+				"./.venv311/bin/python -m unittest test_nemo_realtime_asr.py && ./.venv311/bin/python -m py_compile nemo_realtime_asr.py && ./.venv311/bin/python nemo_realtime_asr.py --help"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		}
+	]
+}

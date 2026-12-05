@@ -1,0 +1,5 @@
+nemo_toolkit[asr]
+onnx<1.19
+deepmultilingualpunctuation==1.0.1
+sounddevice
+numpy
