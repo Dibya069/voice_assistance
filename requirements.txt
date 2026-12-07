@@ -3,3 +3,4 @@ onnx<1.19
 deepmultilingualpunctuation==1.0.1
 sounddevice
 numpy
+jiwer==3.0.4

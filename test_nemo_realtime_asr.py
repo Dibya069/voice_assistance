@@ -125,6 +125,42 @@ class NumberFormattingTests(unittest.TestCase):
             "I have 21 apples and 1,205 coins.",
         )
 
+    def test_formats_ordinals_years_percentages_and_phone_numbers(self):
+        self.assertEqual(
+            format_numbers_and_currency(
+                "The fifteenth employee completed the twenty fifth milestone."
+            ),
+            "The 15th employee completed the 25th milestone.",
+        )
+        self.assertEqual(
+            format_numbers_and_currency("The fifteenth 20 fifth 30 fifth and 40 fifth."),
+            "The 15th 25th 35th and 45th.",
+        )
+        self.assertEqual(
+            format_numbers_and_currency(
+                "It ran from two thousand and eighteen to twenty twenty six."
+            ),
+            "It ran from 2018 to 2026.",
+        )
+        self.assertEqual(
+            format_numbers_and_currency(
+                "The project history includes releases from 2018 and 2026."
+            ),
+            "The project history includes releases from 2018 and 2026.",
+        )
+        self.assertEqual(
+            format_numbers_and_currency(
+                "The department achieved ninety two point five percent availability."
+            ),
+            "The department achieved 92.5% availability.",
+        )
+        self.assertEqual(
+            format_numbers_and_currency(
+                "Call plus 919876543210 or plus 442079460958."
+            ),
+            "Call +91 98765 43210 or +44 20 7946 0958.",
+        )
+
     def test_formats_currency_and_cents(self):
         self.assertEqual(
             format_numbers_and_currency("I owe five dollars and twenty-five cents."),

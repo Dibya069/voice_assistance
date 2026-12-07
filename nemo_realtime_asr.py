@@ -132,6 +132,11 @@ ORDINAL_WORDS = {
     "twentieth": 20,
     "thirtieth": 30,
 }
+ORDINAL_SUFFIXES = {
+    1: "st",
+    2: "nd",
+    3: "rd",
+}
 YEAR_CENTURY_WORDS = {"eighteen": 18, "nineteen": 19, "twenty": 20}
 TIME_SUFFIX_WORDS = {"am", "pm", "a", "p", "m"}
 CURRENCY_WORD_SET = set(CURRENCY_SYMBOLS) | {"cent", "cents"}
@@ -144,6 +149,7 @@ NUMBER_SEGMENT_WORDS = (
     | set(MONTH_NUMBER_BY_NAME)
     | set(ORDINAL_WORDS)
     | {"am", "pm"}
+    | {"percent", "percentage", "plus"}
 )
 ASR_NUMBER_FRAGMENT_WORDS = {"teen", "eenth", "teenth"}
 MONTH_WORD_SET = set(MONTH_NUMBER_BY_NAME)
@@ -870,6 +876,10 @@ def format_spoken_values(text: str) -> str:
     text = format_spoken_dates(text)
     text = format_spoken_times(text)
     text = format_spoken_numbers(text)
+    text = format_spoken_ordinals(text)
+    text = format_standalone_years(text)
+    text = format_spoken_percentages(text)
+    text = format_spoken_phone_numbers(text)
     return _capitalize_identifier_letters(text)
 
 
@@ -985,6 +995,110 @@ def format_spoken_numbers(text: str) -> str:
     return text
 
 
+def ordinal_suffix(value: int) -> str:
+    if 10 <= value % 100 <= 20:
+        return "th"
+    return ORDINAL_SUFFIXES.get(value % 10, "th")
+
+
+def ordinals_compound_replacement(match: re.Match[str]) -> str:
+    unit_value = ORDINAL_WORDS[match.group("unit").casefold()]
+    if unit_value < 10:
+        value = TENS_WORDS[match.group("tens").casefold()] + unit_value
+    else:
+        value = unit_value
+    return f"{value}{ordinal_suffix(value)}"
+
+
+def format_spoken_ordinals(text: str) -> str:
+    ordinal_unit_words = "|".join(
+        sorted(ORDINAL_WORDS, key=len, reverse=True)
+    )
+    text = re.sub(
+        rf"\b(?P<tens>twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)"
+        rf"\s+(?P<unit>{ordinal_unit_words})\b",
+        lambda match: ordinals_compound_replacement(match),
+        text,
+        flags=re.IGNORECASE,
+    )
+
+    text = re.sub(
+        rf"\b(?P<base>\d{{1,2}})\s+(?P<unit>{ordinal_unit_words})\b",
+        lambda match: (
+            str(
+                int(match.group("base"))
+                + ORDINAL_WORDS[match.group("unit").casefold()]
+            )
+            + ordinal_suffix(
+                int(match.group("base"))
+                + ORDINAL_WORDS[match.group("unit").casefold()]
+            )
+        )
+        if int(match.group("base")) >= 20
+        else str(int(match.group("base"))),
+        text,
+        flags=re.IGNORECASE,
+    )
+
+    text = re.sub(
+        rf"\b(?P<ordinal>{ordinal_unit_words})\b",
+        lambda match: (
+            str(ORDINAL_WORDS[match.group("ordinal").casefold()])
+            + ordinal_suffix(ORDINAL_WORDS[match.group("ordinal").casefold()])
+        ),
+        text,
+        flags=re.IGNORECASE,
+    )
+    return text
+
+
+def format_standalone_years(text: str) -> str:
+    return re.sub(
+        r"\b([12]),(\d{3})\b",
+        lambda match: (
+            match.group(1) + match.group(2)
+            if int(match.group(1) + match.group(2)) >= 1900
+            and int(match.group(1) + match.group(2)) <= 2999
+            else match.group(0)
+        ),
+        text,
+    )
+
+
+def format_spoken_percentages(text: str) -> str:
+    return re.sub(
+        r"\b(?P<number>[+-]?\d+(?:,\d{3})*(?:\.\d+)?)"
+        r"\s+(?P<label>percent|percentage)\b",
+        lambda match: f"{match.group('number')}%",
+        text,
+        flags=re.IGNORECASE,
+    )
+
+
+def format_spoken_phone_numbers(text: str) -> str:
+    def format_phone(match: re.Match[str]) -> str:
+        digits = re.sub(r"\D", "", match.group("number"))
+        if len(digits) == 12 and digits.startswith("91"):
+            formatted = f"+91 {digits[2:7]} {digits[7:]}"
+        elif len(digits) == 12 and digits.startswith("44"):
+            formatted = f"+44 {digits[2:4]} {digits[4:8]} {digits[8:]}"
+        elif len(digits) >= 10 and digits.startswith("1"):
+            formatted = f"+1 {digits[1:4]} {digits[4:7]} {digits[7:]}"
+        elif len(digits) >= 10:
+            formatted = "+" + digits
+        else:
+            return match.group(0)
+        return formatted
+
+    return re.sub(
+        r"\b(?:plus|plu\s*s)\b\s*"
+        r"(?P<number>[0-9][0-9\s().-]*[0-9])",
+        format_phone,
+        text,
+        flags=re.IGNORECASE,
+    )
+
+
 def _format_currency_amount(match: re.Match[str]) -> str:
     from decimal import Decimal
 
@@ -1026,6 +1140,7 @@ def _is_number_segment_start(token: str) -> bool:
         CURRENCY_DIGIT_RE.fullmatch(word)
         or re.fullmatch(r"\d{1,2}(?:st|nd|rd|th)", word)
         or re.fullmatch(r"\d{1,2}:\d{2}", word)
+        or word in {"plus", "plu", "percent", "percentage"}
     ):
         return True
     parts = word.split("-")
