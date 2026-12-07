@@ -138,6 +138,18 @@ ORDINAL_SUFFIXES = {
     3: "rd",
 }
 YEAR_CENTURY_WORDS = {"eighteen": 18, "nineteen": 19, "twenty": 20}
+YEAR_CONTEXT_WORDS = {
+    "between",
+    "during",
+    "from",
+    "in",
+    "release",
+    "releases",
+    "since",
+    "until",
+    "year",
+    "years",
+}
 TIME_SUFFIX_WORDS = {"am", "pm", "a", "p", "m"}
 CURRENCY_WORD_SET = set(CURRENCY_SYMBOLS) | {"cent", "cents"}
 NUMBER_SEGMENT_WORDS = (
@@ -638,6 +650,81 @@ def _find_spoken_year(
     return None
 
 
+def format_spoken_years(text: str) -> str:
+    tokens = list(DATE_TOKEN_RE.finditer(text))
+    replacements: list[tuple[int, int, str]] = []
+    index = 0
+    while index < len(tokens):
+        word = tokens[index].group().casefold()
+        if word in {"eighteen", "nineteen"} and index + 1 < len(tokens):
+            following_year = _find_spoken_year(text, tokens, index + 1)
+            if following_year and 1900 <= following_year[0] <= 2099:
+                year = 2000 + NUMBER_WORDS[word]
+                replacements.append((tokens[index].start(), tokens[index].end(), str(year)))
+
+        year_match = _find_spoken_year(text, tokens, index)
+        if year_match is None:
+            index += 1
+            continue
+        year, end_index = year_match
+        words = [token.group().casefold() for token in tokens[index:end_index]]
+        previous_word = tokens[index - 1].group().casefold() if index else ""
+        is_year_form = (
+            words[0] == "two"
+            and "thousand" in words
+            and (
+                previous_word not in NUMBER_WORD_SET
+                or previous_word in {"eighteen", "nineteen"}
+            )
+        )
+        if words[0] in YEAR_CENTURY_WORDS and len(words) > 1:
+            remainder = _parse_integer_words(words[1:])
+            is_year_form = (
+                remainder is not None
+                and 10 <= remainder <= 99
+                and (
+                    words[1] in TENS_WORDS
+                    or words[1] in NUMBER_WORDS
+                    and NUMBER_WORDS[words[1]] >= 10
+                )
+            )
+            if words[0] in {"eighteen", "nineteen"}:
+                is_year_form = is_year_form and previous_word in YEAR_CONTEXT_WORDS
+        if any(
+            token.group().casefold() in CURRENCY_WORD_SET
+            for token in tokens[end_index : end_index + 4]
+        ):
+            is_year_form = False
+        number_run = [token.group().casefold() for token in tokens[index:]]
+        number_run_end = 0
+        while number_run_end < len(number_run):
+            token = tokens[index + number_run_end]
+            if number_run[number_run_end] not in NUMBER_WORD_SET:
+                break
+            if number_run_end:
+                previous = tokens[index + number_run_end - 1]
+                separator = text[previous.end() : token.start()]
+                if not separator or any(
+                    not (character.isspace() or character == "-")
+                    for character in separator
+                ):
+                    break
+            number_run_end += 1
+        if _parse_spoken_grouped_amount(number_run[:number_run_end]) is not None:
+            is_year_form = False
+        if is_year_form and 1000 <= year <= 2999:
+            replacements.append(
+                (tokens[index].start(), tokens[end_index - 1].end(), str(year))
+            )
+            index = end_index
+        else:
+            index += 1
+
+    for start, end, replacement in reversed(replacements):
+        text = text[:start] + replacement + text[end:]
+    return text
+
+
 def _date_separator_is_valid(text: str, start: int, end: int) -> bool:
     separator = text[start:end]
     return all(char.isspace() or char in "-,." for char in separator)
@@ -875,6 +962,8 @@ def format_spoken_values(text: str) -> str:
     text = format_spoken_letter_sequences(text)
     text = format_spoken_dates(text)
     text = format_spoken_times(text)
+    text = format_spoken_years(text)
+    text = format_spoken_phone_words(text)
     text = format_spoken_numbers(text)
     text = format_spoken_ordinals(text)
     text = format_standalone_years(text)
@@ -1077,18 +1166,7 @@ def format_spoken_percentages(text: str) -> str:
 
 def format_spoken_phone_numbers(text: str) -> str:
     def format_phone(match: re.Match[str]) -> str:
-        digits = re.sub(r"\D", "", match.group("number"))
-        if len(digits) == 12 and digits.startswith("91"):
-            formatted = f"+91 {digits[2:7]} {digits[7:]}"
-        elif len(digits) == 12 and digits.startswith("44"):
-            formatted = f"+44 {digits[2:4]} {digits[4:8]} {digits[8:]}"
-        elif len(digits) >= 10 and digits.startswith("1"):
-            formatted = f"+1 {digits[1:4]} {digits[4:7]} {digits[7:]}"
-        elif len(digits) >= 10:
-            formatted = "+" + digits
-        else:
-            return match.group(0)
-        return formatted
+        return _format_phone_digits(re.sub(r"\D", "", match.group("number")), match.group(0))
 
     return re.sub(
         r"\b(?:plus|plu\s*s)\b\s*"
@@ -1097,6 +1175,56 @@ def format_spoken_phone_numbers(text: str) -> str:
         text,
         flags=re.IGNORECASE,
     )
+
+
+def _format_phone_digits(digits: str, original: str) -> str:
+    if len(digits) == 12 and digits.startswith("91"):
+        return f"+91 {digits[2:7]} {digits[7:]}"
+    if len(digits) == 12 and digits.startswith("44"):
+        return f"+44 {digits[2:4]} {digits[4:8]} {digits[8:]}"
+    if digits.startswith("1") and len(digits) >= 10:
+        local_number = digits[1:]
+        if len(local_number) >= 7:
+            return f"+1 {local_number[:3]} {local_number[3:6]} {local_number[6:]}"
+    if len(digits) >= 10:
+        return "+" + digits
+    return original
+
+
+def format_spoken_phone_words(text: str) -> str:
+    digit_words = {
+        **{word: str(value) for word, value in NUMBER_WORDS.items() if value <= 9},
+        "oh": "0",
+        "o": "0",
+    }
+    spoken_digits = "|".join(sorted(digit_words, key=len, reverse=True))
+    pattern = re.compile(
+        rf"\bplus\s+(?P<number>(?:{spoken_digits}|hundred)"
+        rf"(?:\s+(?:{spoken_digits}|hundred)){{5,15}})\b",
+        re.IGNORECASE,
+    )
+
+    def replace_phone(match: re.Match[str]) -> str:
+        words = match.group("number").casefold().split()
+        digits = ""
+        index = 0
+        if (
+            len(words) >= 3
+            and words[0] == "one"
+            and words[1] == "eight"
+            and words[2] == "hundred"
+        ):
+            digits = "1800"
+            index = 3
+        while index < len(words):
+            word = words[index]
+            if word == "hundred":
+                return match.group(0)
+            digits += digit_words[word]
+            index += 1
+        return _format_phone_digits(digits, match.group(0))
+
+    return pattern.sub(replace_phone, text)
 
 
 def _format_currency_amount(match: re.Match[str]) -> str:

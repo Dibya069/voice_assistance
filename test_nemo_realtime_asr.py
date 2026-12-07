@@ -144,6 +144,13 @@ class NumberFormattingTests(unittest.TestCase):
         )
         self.assertEqual(
             format_numbers_and_currency(
+                "eighteen two thousand and nineteen twenty twenty four "
+                "twenty twenty five and 2026 the"
+            ),
+            "2018 2019 2024 2025 and 2026 the",
+        )
+        self.assertEqual(
+            format_numbers_and_currency(
                 "The project history includes releases from 2018 and 2026."
             ),
             "The project history includes releases from 2018 and 2026.",
@@ -159,6 +166,18 @@ class NumberFormattingTests(unittest.TestCase):
                 "Call plus 919876543210 or plus 442079460958."
             ),
             "Call +91 98765 43210 or +44 20 7946 0958.",
+        )
+        self.assertEqual(
+            format_numbers_and_currency(
+                "and plus one eight hundred five five zero one two three while the"
+            ),
+            "and +1 800 550 123 while the",
+        )
+        self.assertEqual(
+            format_numbers_and_currency(
+                "plus one eight hundred five five five zero one two three while the"
+            ),
+            "+1 800 555 0123 while the",
         )
 
     def test_formats_currency_and_cents(self):
@@ -373,6 +392,29 @@ class LiveTranscriptWriterTests(unittest.TestCase):
 
         self.assertEqual(transcript_file.getvalue(), "hello 22,000 items.")
         self.assertNotIn("Final:", terminal.getvalue())
+
+    def test_formats_year_sequence_and_spoken_phone_across_live_chunks(self):
+        transcript_file = StringIO()
+        writer = LiveTranscriptWriter(transcript_file, self.FakePunctuationModel())
+
+        with redirect_stdout(StringIO()):
+            writer.append(
+                "releases from eighteen two thousand and nineteen "
+                "twenty twenty four twenty twenty five and 2026"
+            )
+            writer.append(
+                " the customer service team can be reached at plus one "
+                "eight hundred five five five zero one two three while the"
+            )
+            writer.append(" international support team")
+            writer.finalize_sentence()
+
+        self.assertEqual(
+            transcript_file.getvalue(),
+            "releases from 2018 2019 2024 2025 and 2026 the customer service "
+            "team can be reached at +1 800 555 0123 while the international "
+            "support team.",
+        )
 
     def test_digit_by_digit_number_is_formatted_in_final_transcript_and_log(self):
         transcript_file = StringIO()
