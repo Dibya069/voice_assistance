@@ -37,7 +37,7 @@ python nemo_realtime_asr.py --log-level DEBUG
 
 Logging defaults to `INFO`, which reports startup settings, microphone or queue
 warnings, and committed transcript text. Transcript words append to one
-timestamped `transcription` line, wrapping after 20 words. Any other log ends
+timestamped transcription line, wrapping after 15 words. Any other log ends
 that line; silence endpoints also close it so speech after a pause starts on a
 new timestamped line. `DEBUG`
 additionally reports audio-frame duration,
@@ -57,6 +57,30 @@ they flush at phrase end or on
 `Ctrl+C`. Spoken times with AM/PM, month/day dates, and identifiers mixing
 letters and digits are normalized. Consecutive single-letter tokens are held
 until the sequence ends.
+
+## Reuse transcript buffering with another ASR
+
+[`transcript_holding.py`](./transcript_holding.py) is self-contained and uses
+only the Python standard library. Copy it beside another ASR script, create a
+`LiveTranscriptWriter` with a seekable text file and a punctuation model that
+implements `restore_punctuation(text)`, and send it each decoded text fragment:
+
+```python
+from transcript_holding import LiveTranscriptWriter
+
+writer = LiveTranscriptWriter(transcript_file, punctuation_model)
+for text, utterance_ended in asr_results:
+    writer.append(text)
+    if utterance_ended:
+        writer.finalize_sentence()
+writer.finish()
+```
+
+`append()` writes ordinary words immediately and holds structured number,
+currency, date, time, and single-letter phrases until they can be resolved.
+Call `finalize_sentence()` at the ASR's utterance boundary; `finish()` flushes
+pending text during shutdown. The writer expects `transcript_file` to be
+seekable because punctuation is applied by replacing the current sentence.
 
 The local punctuation model restores punctuation for the full sentence after
 about 0.64 seconds of silence, updating `transcript.txt` with the result.
